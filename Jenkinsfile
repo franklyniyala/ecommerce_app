@@ -34,6 +34,28 @@ pipeline {
                 }
             }
         }
+
+        stage('Build Frontend Production Image') {
+            steps {
+                sh '''
+                docker build \
+                -f frontend/Dockerfile.prod \
+                -t ecommerce-frontend:v1 \
+                ./frontend
+                '''
+            }
+        }
+
+        stage('Build Backend Production Image') {
+            steps {
+                sh '''
+                docker build \
+                -f backend/Dockerfile.prod \
+                -t ecommerce-backend:v1 \
+                ./backend
+                '''
+            }
+        }
     }
 
     post {
