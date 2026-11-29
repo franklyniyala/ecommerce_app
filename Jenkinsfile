@@ -60,11 +60,11 @@ pipeline {
 
     post {
         success {
-            echo '✅ AWS identity verified and ECR authentication successful.'
+            echo '✅ pipeline successful.'
         }
 
         failure {
-            echo '❌ ECR authentication test failed. Check the console output.'
+            echo '❌ pipeline failed. Check the console output.'
         }
     }
 }
