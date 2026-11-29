@@ -41,5 +41,3 @@ def init_sample_products() -> None:
     products_collection.insert_many(sample_products)
 
 
-def ObjectId(id_string: str) -> ObjectId:
-    return ObjectId(id_string)

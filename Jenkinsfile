@@ -10,79 +10,42 @@ pipeline {
             }
         }
 
-        stage('Sonarqube Analysis') {
-            steps {
-                withCredentials([string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')]) {
-                    sh '''
-                    docker run --rm \
-                    -e SONAR_TOKEN=${SONAR_TOKEN} \
-                    -v $(pwd):/usr/src \
-                    sonarsource/sonar-scanner-cli \
-                    -Dsonar.projectKey=frank-org_ecommerce-app \
-                    -Dsonar.organization=frank-org \
-                    -Dsonar.sources=. \
-                    -Dsonar.host.url=https://sonarcloud.io \
-                    '''
-                }
-            }
-        }
-
-        stage('Build Frontend Image') {
-            steps {
-                dir('frontend') {
-                    sh 'docker build -t ekenefranklyn/ecommerce-frontend-image:v1 .' 
-                }
-            }
-        }
-
-        stage('Build Backend Image') {
-            steps {
-                dir('backend') {
-                    sh 'docker build -t ekenefranklyn/ecommerce-backend-image:v1 .'
-                }
-            }
-        }
-
-        stage('Login to DockerHub') {
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'DOCKER_LOGIN', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]) {
-                    sh 'echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin'
-                }
-            }
-        }
-
-        stage('Push Images to DockerHub') {
-            steps {
-                sh 'docker push ekenefranklyn/ecommerce-frontend-image:v1'
-                sh 'docker push ekenefranklyn/ecommerce-backend-image:v1'
-            }
-        }
-
-        stage('Deploy Application') {
+        stage ('Test AWS ECR Authentication') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'mongo-db',
-                    usernameVariable: 'MONGO_INITDB_ROOT_USERNAME',
-                    passwordVariable: 'MONGO_INITDB_ROOT_PASSWORD'
-                )
-                ]){
-                    withEnv(['MONGO_INITDB_DATABASE=ecommerce_db']) {
+                    credentialsId: 'AWS_ECR_CREDENTIALS',
+                    usernameVariable: 'AWS_ACCESS_KEY_ID',
+                    passwordVariable: 'AWS_SECRET_ACCESS_KEY'
+                     )]) {
+                        withEnv([
+                            'AWS_DEFAULT_REGION=us-east-1',
+                            'AWS_REGION=us-east-1',
+                            'ECR_REGISTRY=183295425286.dkr.ecr.us-east-1.amazonaws.com'
+                    ]) {
                         sh '''
-                        docker compose -f docker-compose.yml up -d
+                        echo "Checking AWS identity..."
+                        aws sts get-caller-identity
+
+                        echo "Authenticating docker with ECR..."
+                        aws ecr get-login-password --region $AWS_DEFAULT_REGION | 
+                        docker login --username AWS --password-std-in $ECR_REGISTRY
                         '''
+
                     }
                 }
             }
         }
+
+        post {
+            success {
+                echo '✅ AWS identity verified and ECR authentication successful.'
+            }
+
+            failure {
+                echo '❌ AWS identity verification or ECR authentication failed.'
+            }
+        }
+
     }
 
-    post {
-        success {
-            echo '✅ SonarQube analysis completed successfully.'
-            echo '✅ Pipeline executed successfully. Application deployed 🚀.'
-        }
-        failure {
-            echo '❌ Pipeline failed. Check logs for details.'
-        }
-    }
 }
